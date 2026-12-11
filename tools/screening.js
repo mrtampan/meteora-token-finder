@@ -15,7 +15,6 @@ const TIMEFRAME_MINUTES = {
   "12h": 720,
   "24h": 1440,
 };
-const DEGEN_REFERENCE_MINUTES = 30;
 const PVP_SHORTLIST_LIMIT = 5;
 const PVP_RIVAL_LIMIT = 2;
 const PVP_MIN_ACTIVE_TVL = 5_000;
@@ -32,45 +31,6 @@ export function scoreCandidate(pool) {
   const volume = Number(pool.volume_window || 0);
   const holders = Number(pool.holders || 0);
   return feeTvl * 1000 + organic * 10 + volume / 100 + holders / 100;
-}
-
-/**
- * Degen Score — a pool's efficiency relative to its liquidity, on a 0..100 scale.
- * Geometric mean of four liquidity-relative sub-scores:
- *   1. Trading activity -> volume / active_tvl
- *   2. LP activity      -> unique_lps + positions_created
- *   3. Fees paid to LPs -> fee / active_tvl
- *   4. Liquidity        -> active_tvl (log floor)
- */
-export function degenScore(pool, targets = {}, timeframe = config.screening.timeframe) {
-  const {
-    targetVolRatio = 20,
-    targetLpCount = 40,
-    targetFeeRatio = 0.20,
-    targetLiquidity = 20000,
-  } = targets;
-
-  const La = Number(pool.active_tvl ?? pool.tvl ?? 0);
-  if (!Number.isFinite(La) || La <= 0) return 0;
-
-  const clamp01 = (x) => (Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0);
-
-  const tfMinutes = TIMEFRAME_MINUTES[timeframe] || DEGEN_REFERENCE_MINUTES;
-  const tfScale = DEGEN_REFERENCE_MINUTES / tfMinutes;
-
-  const volRatio = Number(pool.volume_active_tvl_ratio);
-  const tradingRatio = (Number.isFinite(volRatio) ? volRatio : Number(pool.volume_window || 0) / La) * tfScale;
-  const feeRatio = (Number.isFinite(Number(pool.fee_active_tvl_ratio))
-    ? Number(pool.fee_active_tvl_ratio)
-    : Number(pool.fee_window || 0) / La) * tfScale;
-  const lpActivity = (Number(pool.unique_lps || 0) + Number(pool.positions_created || 0)) * tfScale;
-
-  const sTrading = clamp01(tradingRatio / targetVolRatio);
-  const sLp = clamp01(lpActivity / targetLpCount);
-  const sFees = clamp01(feeRatio / targetFeeRatio);
-  const sLiq = clamp01(Math.log10(La) / Math.log10(targetLiquidity));
-
-  return (sTrading * sLp * sFees * sLiq) ** 0.25 * 100;
 }
 
 function numeric(value) {
@@ -479,42 +439,6 @@ export async function getTopCandidates({ limit, presetName } = {}) {
     candidates: eligible,
     total_screened: pools.length,
     filtered_examples: filteredOut.slice(0, 3),
-  };
-}
-
-/**
- * OpportunityPool pipeline — scores TopCandidates using Degen Score
- * and returns pools clearing minScore, sorted by Degen Score descending.
- */
-export async function getOpportunityPools({ limit, minScore, presetName } = {}) {
-  const preset = getPresetConfig(presetName);
-  const opp = preset.opportunity;
-  const maxResults = limit ?? opp.limit ?? 10;
-  const threshold = minScore ?? opp.minScore ?? 40;
-
-  const top = await getTopCandidates({
-    limit: Math.max(maxResults, 20),
-    presetName: preset.name,
-  });
-
-  const scored = (top.candidates || [])
-    .map((pool) => ({
-      ...pool,
-      degen_score: Number(degenScore(pool, opp, preset.screening.timeframe).toFixed(1)),
-    }))
-    .sort((a, b) => b.degen_score - a.degen_score);
-
-  const opportunities = scored.filter((p) => p.degen_score >= threshold).slice(0, maxResults);
-
-  return {
-    preset: preset.name,
-    timeframe: preset.screening.timeframe,
-    category: preset.screening.category,
-    min_score: threshold,
-    opportunities,
-    all_scored: scored.slice(0, maxResults),
-    total_screened: top.total_screened,
-    filtered_examples: top.filtered_examples,
   };
 }
 

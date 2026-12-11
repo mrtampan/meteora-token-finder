@@ -31,14 +31,7 @@
       "blockedLaunchpads": [],
       "minTokenAgeHours": null,
       "maxTokenAgeHours": null,
-      "topCandidateLimit": 10,
-      "opportunityPollEnabled": true,
-      "opportunityMinScore": 40,
-      "opportunityLimit": 10,
-      "degenTargetLiquidity": 20000,
-      "degenTargetLpCount": 40,
-      "degenTargetVolRatio": 20,
-      "degenTargetFeeRatio": 0.2
+      "topCandidateLimit": 10
     },
     "aggressive_degen": {
       "description": "High-turnover low-TVL 5m pools",
@@ -62,14 +55,7 @@
       "blockedLaunchpads": [],
       "minTokenAgeHours": null,
       "maxTokenAgeHours": 24,
-      "topCandidateLimit": 10,
-      "opportunityPollEnabled": true,
-      "opportunityMinScore": 50,
-      "opportunityLimit": 10,
-      "degenTargetLiquidity": 15000,
-      "degenTargetLpCount": 30,
-      "degenTargetVolRatio": 25,
-      "degenTargetFeeRatio": 0.25
+      "topCandidateLimit": 10
     },
     "safe_high_tvl": {
       "description": "Higher TVL and holder count 1h pools",
@@ -93,14 +79,7 @@
       "blockedLaunchpads": [],
       "minTokenAgeHours": 2,
       "maxTokenAgeHours": null,
-      "topCandidateLimit": 10,
-      "opportunityPollEnabled": true,
-      "opportunityMinScore": 35,
-      "opportunityLimit": 10,
-      "degenTargetLiquidity": 50000,
-      "degenTargetLpCount": 50,
-      "degenTargetVolRatio": 15,
-      "degenTargetFeeRatio": 0.2
+      "topCandidateLimit": 10
     }
   }
 }

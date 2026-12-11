@@ -1,6 +1,6 @@
 # Meteora Token Finder
 
-For finding Meteora DLMM pools/tokens using **TopCandidate** and **OpportunityPool** (Degen Score), with multi-preset configuration (`preset.json`), Telegram notifications/commands, and a **10-minute** automated screening loop.
+Standalone Meteora DLMM pool and token screener using **TopCandidate**, with multi-preset configuration (`preset.json`), Telegram notifications/commands, and a **10-minute** automated screening loop.
 
 ## Setup
 
@@ -26,7 +26,6 @@ npm start
 Runs an initial screening on startup, schedules screening every **10 minutes** (`*/10 * * * *`), and listens for Telegram commands:
 
 - `/top [preset]` — Run TopCandidate screening
-- `/opp [preset]` — Run OpportunityPool (Degen Score) screening
 - `/presets` — List presets with inline buttons to switch active preset
 - `/preset <name>` — Switch active preset
 - `/status` — Show active preset & scheduler status
@@ -36,7 +35,6 @@ Runs an initial screening on startup, schedules screening every **10 minutes** (
 
 ```bash
 node cli.js top [preset] [--limit=10]
-node cli.js opp [preset] [--limit=10] [--minScore=40]
 node cli.js presets
 node cli.js use <preset>
 ```

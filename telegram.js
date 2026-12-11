@@ -180,7 +180,6 @@ export async function answerCallbackQuery(callbackQueryId, text = "") {
 const BOT_COMMANDS = [
   { command: "help", description: "Show screening commands" },
   { command: "top", description: "Run TopCandidate screening [preset]" },
-  { command: "opp", description: "Run OpportunityPool screening [preset]" },
   { command: "presets", description: "List & switch presets" },
   { command: "preset", description: "Show or set active preset" },
   { command: "status", description: "Show scheduler & preset status" },

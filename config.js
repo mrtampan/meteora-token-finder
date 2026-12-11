@@ -42,13 +42,6 @@ const DEFAULT_PRESET_VALUES = {
   minTokenAgeHours: null,
   maxTokenAgeHours: null,
   topCandidateLimit: 10,
-  opportunityPollEnabled: true,
-  opportunityMinScore: 40,
-  opportunityLimit: 10,
-  degenTargetLiquidity: 20_000,
-  degenTargetLpCount: 40,
-  degenTargetVolRatio: 20,
-  degenTargetFeeRatio: 0.2,
 };
 
 function readPresetFileRaw() {
@@ -113,15 +106,6 @@ function buildPresetSections(presetValues = {}) {
       maxTokenAgeHours: p.maxTokenAgeHours == null ? null : Number(p.maxTokenAgeHours),
       topCandidateLimit: Number(p.topCandidateLimit ?? 10),
     },
-    opportunity: {
-      enabled: p.opportunityPollEnabled ?? true,
-      limit: Number(p.opportunityLimit ?? p.opportunityPollLimit ?? 10),
-      minScore: Number(p.opportunityMinScore ?? 40),
-      targetVolRatio: Number(p.degenTargetVolRatio ?? 20),
-      targetLpCount: Number(p.degenTargetLpCount ?? 40),
-      targetFeeRatio: Number(p.degenTargetFeeRatio ?? 0.2),
-      targetLiquidity: Number(p.degenTargetLiquidity ?? 20_000),
-    },
   };
 }
 
@@ -133,7 +117,6 @@ export const config = {
     screeningIntervalMin: 10,
   },
   screening: {},
-  opportunity: {},
 };
 
 export function reloadConfig() {
@@ -152,7 +135,6 @@ export function reloadConfig() {
   config.notifyOnEmpty = Boolean(raw.notifyOnEmpty ?? false);
   config.schedule.screeningIntervalMin = Math.max(1, Number(raw.screeningIntervalMin ?? 10));
   config.screening = sections.screening;
-  config.opportunity = sections.opportunity;
 
   if (config.telegramChatId) {
     process.env.TELEGRAM_CHAT_ID ||= config.telegramChatId;
@@ -162,7 +144,7 @@ export function reloadConfig() {
 }
 
 /**
- * Resolve screening + opportunity config for a named preset (or activePreset if omitted).
+ * Resolve screening config for a named preset (or activePreset if omitted).
  */
 export function getPresetConfig(presetName) {
   const raw = readPresetFileRaw();
@@ -188,7 +170,6 @@ export function listPresets() {
     category: values?.category || "trending",
     minTvl: values?.minTvl ?? DEFAULT_PRESET_VALUES.minTvl,
     maxTvl: values?.maxTvl ?? DEFAULT_PRESET_VALUES.maxTvl,
-    opportunityMinScore: values?.opportunityMinScore ?? DEFAULT_PRESET_VALUES.opportunityMinScore,
   }));
 }
 

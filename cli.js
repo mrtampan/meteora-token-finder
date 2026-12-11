@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import "dotenv/config";
 import { config, listPresets, setActivePreset } from "./config.js";
-import { getOpportunityPools, getTopCandidates } from "./tools/screening.js";
+import { getTopCandidates } from "./tools/screening.js";
 
 function parseArgs(argv) {
   const positional = [];
@@ -17,17 +17,16 @@ function parseArgs(argv) {
   return { positional, flags };
 }
 
-function printPools(title, pools, showDegen = false) {
+function printPools(title, pools) {
   console.log(`\n=== ${title} (${pools.length}) ===`);
   if (pools.length === 0) {
     console.log("No pools matched.");
     return;
   }
   for (const [i, p] of pools.entries()) {
-    const scorePart = showDegen ? ` | degen=${p.degen_score}` : "";
     const pvpPart = p.is_pvp ? " [PVP]" : "";
     console.log(
-      `${i + 1}. ${p.name}${pvpPart} | pool=${p.pool}${scorePart}\n` +
+      `${i + 1}. ${p.name}${pvpPart} | pool=${p.pool}\n` +
         `   TVL=$${p.tvl} (active=$${p.active_tvl}) | Vol=$${p.volume_window} | Fee/aTVL=${p.fee_active_tvl_ratio} | Org=${p.organic_score} | Holders=${p.holders} | Bin=${p.bin_step}\n` +
         `   Mint: ${p.base?.mint}`
     );
@@ -43,14 +42,7 @@ async function main() {
   switch (cmd) {
     case "top": {
       const res = await getTopCandidates({ limit, presetName });
-      printPools(`TopCandidate [preset=${res.preset}, ${res.timeframe}/${res.category}]`, res.candidates, false);
-      break;
-    }
-    case "opp":
-    case "opportunity": {
-      const minScore = flags.minScore ? Number(flags.minScore) : undefined;
-      const res = await getOpportunityPools({ limit, minScore, presetName });
-      printPools(`OpportunityPool [preset=${res.preset}, minScore=${res.min_score}]`, res.opportunities, true);
+      printPools(`TopCandidate [preset=${res.preset}, ${res.timeframe}/${res.category}]`, res.candidates);
       break;
     }
     case "presets": {
@@ -58,7 +50,7 @@ async function main() {
       console.log(`\nAvailable presets (active: ${config.activePreset}):`);
       for (const p of presets) {
         console.log(
-          `${p.active ? "*" : " "} ${p.name} — ${p.timeframe}/${p.category}, TVL $${p.minTvl}-${p.maxTvl ?? "∞"}, minDegen=${p.opportunityMinScore}${p.description ? ` (${p.description})` : ""}`
+          `${p.active ? "*" : " "} ${p.name} — ${p.timeframe}/${p.category}, TVL $${p.minTvl}-${p.maxTvl ?? "∞"}${p.description ? ` (${p.description})` : ""}`
         );
       }
       break;
@@ -76,7 +68,6 @@ async function main() {
       console.log(
         "Usage:\n" +
           "  node cli.js top [preset] [--limit=10]\n" +
-          "  node cli.js opp [preset] [--limit=10] [--minScore=40]\n" +
           "  node cli.js presets\n" +
           "  node cli.js use <preset>"
       );

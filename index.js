@@ -7,7 +7,7 @@ import {
   setActivePreset,
 } from "./config.js";
 import { log } from "./logger.js";
-import { getOpportunityPools, getTopCandidates } from "./tools/screening.js";
+import { getTopCandidates } from "./tools/screening.js";
 import {
   answerCallbackQuery,
   editMessageWithButtons,
@@ -21,7 +21,6 @@ import {
 } from "./telegram.js";
 import {
   formatCycleSummaryHtml,
-  formatOpportunityPoolsHtml,
   formatTopCandidatesHtml,
 } from "./formatter.js";
 
@@ -44,27 +43,25 @@ async function runScreeningCycle({ source = "cron", presetName } = {}) {
     log("screening", `Running screening cycle (${source}) with preset "${targetPreset}"...`);
 
     const topResult = await getTopCandidates({ presetName: targetPreset });
-    const oppResult = await getOpportunityPools({ presetName: targetPreset });
 
     _lastRunAt = new Date().toISOString();
     _lastSummary = {
       preset: targetPreset,
       topCount: topResult.candidates.length,
-      oppCount: oppResult.opportunities.length,
       totalScreened: topResult.total_screened,
     };
 
     log(
       "screening",
-      `[${targetPreset}] Screened ${topResult.total_screened} pools -> TopCandidate: ${topResult.candidates.length}, OpportunityPool: ${oppResult.opportunities.length}`
+      `[${targetPreset}] Screened ${topResult.total_screened} pools -> TopCandidate: ${topResult.candidates.length}`
     );
 
-    const hasResults = topResult.candidates.length > 0 || oppResult.opportunities.length > 0;
+    const hasResults = topResult.candidates.length > 0;
     if (telegramEnabled() && (hasResults || config.notifyOnEmpty)) {
-      await sendHTML(formatCycleSummaryHtml(topResult, oppResult));
+      await sendHTML(formatCycleSummaryHtml(topResult));
     }
 
-    return { topResult, oppResult };
+    return { topResult };
   } catch (err) {
     log("screening_error", `Screening cycle failed: ${err.message}`);
     if (telegramEnabled() && source === "manual") {
@@ -90,7 +87,7 @@ function buildPresetsKeyboard() {
 function formatPresetsText(presets) {
   const lines = presets.map(
     (p) =>
-      `${p.active ? "✅" : "•"} <b>${p.name}</b> (${p.timeframe}/${p.category}, TVL $${p.minTvl}-${p.maxTvl ?? "∞"}, minDegen ${p.opportunityMinScore})${p.description ? `\n   <i>${p.description}</i>` : ""}`
+      `${p.active ? "✅" : "•"} <b>${p.name}</b> (${p.timeframe}/${p.category}, TVL $${p.minTvl}-${p.maxTvl ?? "∞"})${p.description ? `\n   <i>${p.description}</i>` : ""}`
   );
   return `<b>Presets</b> (active: <code>${config.activePreset}</code>)\n\n${lines.join("\n")}`;
 }
@@ -128,7 +125,6 @@ async function handleTelegramUpdate(update) {
           "<b>Meteora Token Finder</b>",
           "",
           "/top [preset] — Run TopCandidate screening",
-          "/opp [preset] — Run OpportunityPool screening (Degen Score)",
           "/presets — List & switch presets",
           "/preset &lt;name&gt; — Switch active preset",
           "/status — Scheduler & active preset status",
@@ -143,17 +139,6 @@ async function handleTelegramUpdate(update) {
       try {
         const res = await getTopCandidates({ presetName: arg0 });
         await sendHTML(formatTopCandidatesHtml(res));
-      } catch (err) {
-        await sendMessage(`Error: ${err.message}`);
-      }
-      break;
-    }
-
-    case "/opp":
-    case "/opportunity": {
-      try {
-        const res = await getOpportunityPools({ presetName: arg0 });
-        await sendHTML(formatOpportunityPoolsHtml(res));
       } catch (err) {
         await sendMessage(`Error: ${err.message}`);
       }
@@ -183,7 +168,7 @@ async function handleTelegramUpdate(update) {
 
     case "/status": {
       const last = _lastSummary
-        ? `${_lastRunAt} (${_lastSummary.preset}: ${_lastSummary.topCount} top, ${_lastSummary.oppCount} opp)`
+        ? `${_lastRunAt} (${_lastSummary.preset}: ${_lastSummary.topCount} top)`
         : "never";
       await sendHTML(
         [

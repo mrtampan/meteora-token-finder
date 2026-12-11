@@ -2,7 +2,7 @@
   "name": "meteora-token-finder",
   "version": "1.0.0",
   "type": "module",
-  "description": "Reduced Meteora DLMM token/pool screener (topcandidate & opportunitypool) with multi-preset config, Telegram alerts, and 10-minute scheduling",
+  "description": "Meteora DLMM token/pool screener (TopCandidate) with multi-preset config, Telegram alerts, and 10-minute scheduling",
   "main": "index.js",
   "bin": {
     "mtf": "cli.js"
@@ -10,7 +10,6 @@
   "scripts": {
     "start": "node index.js",
     "screen": "node cli.js top",
-    "opp": "node cli.js opp",
     "presets": "node cli.js presets",
     "test": "node test/test-screening.js"
   },
