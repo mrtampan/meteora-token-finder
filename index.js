@@ -4,18 +4,14 @@ import {
   config,
   listPresets,
   reloadConfig,
-  setActivePreset,
 } from "./config.js";
 import { log } from "./logger.js";
 import { getTopCandidates } from "./tools/screening.js";
 import {
-  answerCallbackQuery,
-  editMessageWithButtons,
   hasBotToken,
   isEnabled as telegramEnabled,
   sendHTML,
   sendMessage,
-  sendMessageWithButtons,
   startPolling,
   stopPolling,
 } from "./telegram.js";
@@ -39,49 +35,50 @@ async function runScreeningCycle({ source = "cron", presetName } = {}) {
   _screeningBusy = true;
   try {
     reloadConfig();
-    const targetPreset = presetName || config.activePreset;
-    log("screening", `Running screening cycle (${source}) with preset "${targetPreset}"...`);
-
-    const topResult = await getTopCandidates({ presetName: targetPreset });
-
-    _lastRunAt = new Date().toISOString();
-    _lastSummary = {
-      preset: targetPreset,
-      topCount: topResult.candidates.length,
-      totalScreened: topResult.total_screened,
-    };
-
+    const targetPresets = presetName
+      ? [presetName]
+      : listPresets().map((p) => p.name);
     log(
       "screening",
-      `[${targetPreset}] Screened ${topResult.total_screened} pools -> TopCandidate: ${topResult.candidates.length}`
+      `Running screening cycle (${source}) with ${targetPresets.length} preset(s): ${targetPresets.join(", ")}...`
     );
 
-    const hasResults = topResult.candidates.length > 0;
-    if (telegramEnabled() && (hasResults || config.notifyOnEmpty)) {
-      await sendHTML(formatCycleSummaryHtml(topResult));
+    const results = [];
+    for (const targetPreset of targetPresets) {
+      try {
+        const topResult = await getTopCandidates({ presetName: targetPreset });
+
+        log(
+          "screening",
+          `[${targetPreset}] Screened ${topResult.total_screened} pools -> TopCandidate: ${topResult.candidates.length}`
+        );
+
+        results.push({
+          preset: targetPreset,
+          topCount: topResult.candidates.length,
+          totalScreened: topResult.total_screened,
+        });
+
+        const hasResults = topResult.candidates.length > 0;
+        if (telegramEnabled() && (hasResults || config.notifyOnEmpty)) {
+          await sendHTML(formatCycleSummaryHtml(topResult));
+        }
+      } catch (err) {
+        log("screening_error", `[${targetPreset}] Screening failed: ${err.message}`);
+        results.push({ preset: targetPreset, error: err.message });
+        if (telegramEnabled() && source === "manual") {
+          await sendMessage(`[${targetPreset}] Screening failed: ${err.message}`);
+        }
+      }
     }
 
-    return { topResult };
-  } catch (err) {
-    log("screening_error", `Screening cycle failed: ${err.message}`);
-    if (telegramEnabled() && source === "manual") {
-      await sendMessage(`Screening failed: ${err.message}`);
-    }
-    return null;
+    _lastRunAt = new Date().toISOString();
+    _lastSummary = { presets: results };
+
+    return { results };
   } finally {
     _screeningBusy = false;
   }
-}
-
-function buildPresetsKeyboard() {
-  const presets = listPresets();
-  const rows = presets.map((p) => [
-    {
-      text: `${p.active ? "✅ " : ""}${p.name} (${p.timeframe}/${p.category})`,
-      callback_data: `preset:${p.name}`,
-    },
-  ]);
-  return { presets, rows };
 }
 
 function formatPresetsText(presets) {
@@ -89,27 +86,10 @@ function formatPresetsText(presets) {
     (p) =>
       `${p.active ? "✅" : "•"} <b>${p.name}</b> (${p.timeframe}/${p.category}, TVL $${p.minTvl}-${p.maxTvl ?? "∞"})${p.description ? `\n   <i>${p.description}</i>` : ""}`
   );
-  return `<b>Presets</b> (active: <code>${config.activePreset}</code>)\n\n${lines.join("\n")}`;
+  return `<b>Presets</b> — all are screened every cycle (✅ = default for /top: <code>${config.activePreset}</code>)\n\n${lines.join("\n")}`;
 }
 
 async function handleTelegramUpdate(update) {
-  if (update.type === "callback") {
-    const { callback, message } = update;
-    const data = String(callback.data || "");
-    if (data.startsWith("preset:")) {
-      const name = data.slice("preset:".length);
-      try {
-        setActivePreset(name);
-        await answerCallbackQuery(callback.id, `Switched to preset: ${name}`);
-        const { presets, rows } = buildPresetsKeyboard();
-        await editMessageWithButtons(formatPresetsText(presets), message.message_id, rows);
-      } catch (err) {
-        await answerCallbackQuery(callback.id, err.message);
-      }
-    }
-    return;
-  }
-
   const text = String(update.message?.text || "").trim();
   if (!text.startsWith("/")) return;
 
@@ -125,9 +105,8 @@ async function handleTelegramUpdate(update) {
           "<b>Meteora Token Finder</b>",
           "",
           "/top [preset] — Run TopCandidate screening",
-          "/presets — List & switch presets",
-          "/preset &lt;name&gt; — Switch active preset",
-          "/status — Scheduler & active preset status",
+          "/presets — List presets (read-only)",
+          "/status — Scheduler & per-preset status",
           "/pause — Pause 10-minute auto-screening",
           "/resume — Resume 10-minute auto-screening",
         ].join("\n")
@@ -146,29 +125,23 @@ async function handleTelegramUpdate(update) {
     }
 
     case "/presets": {
-      const { presets, rows } = buildPresetsKeyboard();
-      await sendMessageWithButtons(formatPresetsText(presets), rows);
-      break;
-    }
-
-    case "/preset": {
-      if (!arg0) {
-        const { presets, rows } = buildPresetsKeyboard();
-        await sendMessageWithButtons(formatPresetsText(presets), rows);
-        break;
-      }
-      try {
-        const updated = setActivePreset(arg0);
-        await sendHTML(`✅ Active preset switched to <code>${updated.name}</code> (${updated.screening.timeframe}/${updated.screening.category})`);
-      } catch (err) {
-        await sendMessage(`Error: ${err.message}`);
-      }
+      await sendHTML(formatPresetsText(listPresets()));
       break;
     }
 
     case "/status": {
       const last = _lastSummary
-        ? `${_lastRunAt} (${_lastSummary.preset}: ${_lastSummary.topCount} top)`
+        ? [
+            _lastRunAt,
+            ..._lastSummary.presets.map(
+              (s) =>
+                `• <code>${s.preset}</code>: ${
+                  s.error
+                    ? `error — ${s.error}`
+                    : `${s.topCount} top (screened ${s.totalScreened})`
+                }`
+            ),
+          ].join("\n")
         : "never";
       await sendHTML(
         [

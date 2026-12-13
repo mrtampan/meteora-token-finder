@@ -111,26 +111,6 @@ async function postTelegram(method, body) {
   }
 }
 
-async function postTelegramRaw(method, body) {
-  if (!TOKEN) return null;
-  try {
-    const res = await fetch(`${BASE}/${method}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) {
-      const err = await res.text();
-      log("telegram_error", `${method} ${res.status}: ${err.slice(0, 200)}`);
-      return null;
-    }
-    return await res.json();
-  } catch (e) {
-    log("telegram_error", `${method} failed: ${e.message}`);
-    return null;
-  }
-}
-
 export async function sendMessage(text) {
   if (!TOKEN || !chatId) return null;
   return postTelegram("sendMessage", {
@@ -148,40 +128,9 @@ export async function sendHTML(html) {
   });
 }
 
-export async function sendMessageWithButtons(text, inlineKeyboard, parseMode = "HTML") {
-  if (!TOKEN || !chatId) return null;
-  return postTelegram("sendMessage", {
-    text: String(text).slice(0, 4096),
-    ...(parseMode ? { parse_mode: parseMode } : {}),
-    disable_web_page_preview: true,
-    reply_markup: { inline_keyboard: inlineKeyboard },
-  });
-}
-
-export async function editMessageWithButtons(text, messageId, inlineKeyboard, parseMode = "HTML") {
-  if (!TOKEN || !chatId || !messageId) return null;
-  return postTelegram("editMessageText", {
-    message_id: messageId,
-    text: String(text).slice(0, 4096),
-    ...(parseMode ? { parse_mode: parseMode } : {}),
-    disable_web_page_preview: true,
-    reply_markup: { inline_keyboard: inlineKeyboard },
-  });
-}
-
-export async function answerCallbackQuery(callbackQueryId, text = "") {
-  if (!TOKEN || !callbackQueryId) return null;
-  return postTelegramRaw("answerCallbackQuery", {
-    callback_query_id: callbackQueryId,
-    ...(text ? { text: String(text).slice(0, 200) } : {}),
-  });
-}
-
 const BOT_COMMANDS = [
   { command: "help", description: "Show screening commands" },
   { command: "top", description: "Run TopCandidate screening [preset]" },
-  { command: "presets", description: "List & switch presets" },
-  { command: "preset", description: "Show or set active preset" },
   { command: "status", description: "Show scheduler & preset status" },
   { command: "pause", description: "Pause 10-minute screening" },
   { command: "resume", description: "Resume 10-minute screening" },
@@ -221,16 +170,6 @@ async function poll(onUpdate) {
 
       for (const update of data.result) {
         _offset = update.update_id + 1;
-
-        if (update.callback_query) {
-          const cb = update.callback_query;
-          const msg = cb.message;
-          if (!msg || !isAuthorizedIncomingMessage({ chat: msg.chat, from: cb.from })) {
-            continue;
-          }
-          await onUpdate({ type: "callback", callback: cb, message: msg });
-          continue;
-        }
 
         const msg = update.message;
         if (!msg?.text) continue;

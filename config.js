@@ -173,18 +173,6 @@ export function listPresets() {
   }));
 }
 
-export function setActivePreset(presetName) {
-  const raw = readPresetFileRaw();
-  if (!raw.presets?.[presetName]) {
-    const available = Object.keys(raw.presets || {}).join(", ");
-    throw new Error(`Preset "${presetName}" not found. Available: ${available}`);
-  }
-  raw.activePreset = presetName;
-  writePresetFileRaw(raw);
-  reloadConfig();
-  return getPresetConfig(presetName);
-}
-
 export function saveTelegramChatId(chatId) {
   const raw = readPresetFileRaw();
   raw.telegramChatId = String(chatId || "").trim();

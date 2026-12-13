@@ -13,7 +13,7 @@ Standalone Meteora DLMM pool and token screener using **TopCandidate**, with mul
    TELEGRAM_BOT_TOKEN=your_bot_token
    TELEGRAM_CHAT_ID=your_chat_id
    ```
-3. Customize `preset.json` (multiple presets supported under `presets`, with `activePreset` selecting the active one and `screeningIntervalMin: 10` for the 10-minute schedule).
+3. Customize `preset.json` (multiple presets supported under `presets`; every scheduled cycle screens **all** presets, while `activePreset` sets the default for `/top` and `/status`; `screeningIntervalMin: 10` for the 10-minute schedule).
 
 ## Usage
 
@@ -23,12 +23,11 @@ Standalone Meteora DLMM pool and token screener using **TopCandidate**, with mul
 npm start
 ```
 
-Runs an initial screening on startup, schedules screening every **10 minutes** (`*/10 * * * *`), and listens for Telegram commands:
+Runs an initial screening on startup, schedules a screening of **all presets** every **10 minutes** (`*/10 * * * *`), and listens for Telegram commands:
 
 - `/top [preset]` — Run TopCandidate screening
-- `/presets` — List presets with inline buttons to switch active preset
-- `/preset <name>` — Switch active preset
-- `/status` — Show active preset & scheduler status
+- `/presets` — List presets (read-only)
+- `/status` — Show scheduler & per-preset status
 - `/pause` / `/resume` — Pause or resume the 10-minute schedule
 
 ### CLI (One-off Screening)
@@ -36,7 +35,6 @@ Runs an initial screening on startup, schedules screening every **10 minutes** (
 ```bash
 node cli.js top [preset] [--limit=10]
 node cli.js presets
-node cli.js use <preset>
 ```
 
 ### Test

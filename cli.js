@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import "dotenv/config";
-import { config, listPresets, setActivePreset } from "./config.js";
+import { config, listPresets } from "./config.js";
 import { getTopCandidates } from "./tools/screening.js";
 
 function parseArgs(argv) {
@@ -47,7 +47,7 @@ async function main() {
     }
     case "presets": {
       const presets = listPresets();
-      console.log(`\nAvailable presets (active: ${config.activePreset}):`);
+      console.log(`\nAvailable presets (default for /top: ${config.activePreset}):`);
       for (const p of presets) {
         console.log(
           `${p.active ? "*" : " "} ${p.name} — ${p.timeframe}/${p.category}, TVL $${p.minTvl}-${p.maxTvl ?? "∞"}${p.description ? ` (${p.description})` : ""}`
@@ -55,21 +55,11 @@ async function main() {
       }
       break;
     }
-    case "use": {
-      if (!presetName) {
-        console.error("Usage: node cli.js use <presetName>");
-        process.exit(1);
-      }
-      const updated = setActivePreset(presetName);
-      console.log(`Active preset set to "${updated.name}"`);
-      break;
-    }
     default:
       console.log(
         "Usage:\n" +
           "  node cli.js top [preset] [--limit=10]\n" +
-          "  node cli.js presets\n" +
-          "  node cli.js use <preset>"
+          "  node cli.js presets"
       );
   }
 }
