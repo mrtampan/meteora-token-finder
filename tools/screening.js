@@ -1,20 +1,11 @@
 import { config, getPresetConfig } from "../config.js";
+import { normalizeTimeframe } from "../screening-scales.js";
 import { isBlacklisted } from "../token-blacklist.js";
 import { isDevBlocked, getBlockedDevs } from "../dev-blocklist.js";
 import { log } from "../logger.js";
 
 const DATAPI_JUP = "https://datapi.jup.ag/v1";
 const POOL_DISCOVERY_BASE = "https://pool-discovery-api.datapi.meteora.ag";
-const MIN_VOLATILITY_TIMEFRAME = "30m";
-const TIMEFRAME_MINUTES = {
-  "5m": 5,
-  "30m": 30,
-  "1h": 60,
-  "2h": 120,
-  "4h": 240,
-  "12h": 720,
-  "24h": 1440,
-};
 const PVP_SHORTLIST_LIMIT = 5;
 const PVP_RIVAL_LIMIT = 2;
 const PVP_MIN_ACTIVE_TVL = 5_000;
@@ -63,10 +54,7 @@ function getPoolLaunchpad(pool) {
 }
 
 function getVolatilityTimeframe(sourceTimeframe) {
-  const source = String(sourceTimeframe || "").trim();
-  const sourceMinutes = TIMEFRAME_MINUTES[source];
-  const minMinutes = TIMEFRAME_MINUTES[MIN_VOLATILITY_TIMEFRAME];
-  return sourceMinutes != null && sourceMinutes >= minMinutes ? source : MIN_VOLATILITY_TIMEFRAME;
+  return normalizeTimeframe(sourceTimeframe);
 }
 
 function getRawPoolScreeningRejectReason(pool, s) {
